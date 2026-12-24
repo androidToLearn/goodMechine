@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>עוזר עור</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 1.875rem 0.9375rem;
+      text-align: center;
+      color: #172033;
+    }
+
+    .container {
+      max-width: 46.875rem;
+      margin: auto;
+      background: white;
+      padding: 1.875rem;
+      border-radius: 1.25rem;
+      box-shadow: 0 0.3125rem 1.5625rem #00000012;
+    }
+
+    h1 {
+      margin-bottom: 1.5625rem;
+    }
+
+    .upload {
+      display: inline-block;
+      padding: 0.875rem 1.5625rem;
+      background: #4f46e5;
+      color: white;
+      border-radius: 0.625rem;
+      cursor: pointer;
+      margin-bottom: 1.25rem;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.625rem;
+      margin: 1.25rem 0;
+    }
+
+    button {
+      padding: 0.8125rem 1.25rem;
+      border: none;
+      border-radius: 0.625rem;
+      background: #e2e8f0;
+      cursor: pointer;
+      font-size: 0.9375rem;
+      font-weight: bold;
+    }
+
+    button:hover {
+      opacity: 0.8;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .active {
+      background: #4f46e5;
+      color: white;
+    }
+
+    .backend {
+      background: #0f766e;
+      color: white;
+    }
+
+    .preview {
+      margin-top: 1.5625rem;
+      min-height: 15.625rem;
+      background: #f8fafc;
+      border: 0.125rem dashed #6366f1;
+      border-radius: 0.9375rem;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .preview.dragover {
+      background: #e0e7ff;
+      border: 0.1875rem dashed #4f46e5;
+      transform: scale(1.02);
+    }
+
+    #placeholder {
+      color: #64748b;
+      line-height: 2;
+      pointer-events: none;
+    }
+
+    #photo {
+      width: 20rem;
+      height: auto;
+      object-fit: contain;
+      display: none;
+      background-color: transparent;
+      border-top: 4px solid black;
+      border-bottom: 4px solid black;
+    }
+
+    .preview {
+      background-color: white;
+      padding: 0;
+    }
+
+    #status {
+      margin-top: 0.9375rem;
+      color: #64748b;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <h1>📸 עוזר עור</h1>
+    <p>git https://github.com/androidToLearn/goodMechine.git</p>
+    <label class="upload" for="file">
+      העלאת תמונה
+    </label>
+
+    <input type="file" id="file" accept="image/*">
+
+    <h3>בחר פילטר</h3>
+
+    <div class="buttons" id="filterButtons">
+      <button class="active" onclick="changeFilter('none', this)">
+        מקורי
+      </button>
+
+      <button onclick="changeFilter('grayscale(100%)', this)">
+        פילטר 1
+      </button>
+
+      <button onclick="changeFilter('sepia(100%)', this)">
+        פילטר 2
+      </button>
+
+
+
+    </div>
+
+    <h3>חיבור לשרתים</h3>
+
+    <div class="buttons">
+
+      <button class="backend" onclick="sendToBackend('/api/filter1')">
+        התחברות לשרת 1
+      </button>
+
+      <button class="backend" onclick="sendToBackend('/api/filter2')">
+        התחברות לשרת 2
+      </button>
+
+      <button class="backend" onclick="sendToBackend('/api/filter3')">
+        התחברות לשרת 3
+      </button>
+
+      <button class="backend" onclick="sendToBackend('/api/filter4')">
+        התחברות לשרת 4
+      </button>
+      <button class="backend" onclick="sendToBackend('/api/filter5')">
+        התחברות לשרת 5
+      </button>
+
+    </div>
+    <input type="file" id="file2" accept="image/*" hidden>
+
+    <div class="preview" id="dropZone">
+
+      <span id="placeholder">
+        📁
+        <br>
+        גרור תמונה לכאן
+        <br>
+        או לחץ לבחירת תמונה
+      </span>
+
+      <img id="photo" alt="תמונה שהועלתה">
+
+    </div>
+
+    <p id="status"></p>
+    <script>
+
+      // כתובת Flask
+      const SERVER_URL = "";
+
+      const fileInput = document.getElementById("file");
+      const fileInput2 = document.getElementById("file2");
+
+      const photo = document.getElementById("photo");
+      const placeholder = document.getElementById("placeholder");
+      const status = document.getElementById("status");
+
+      const backendButtons = document.querySelectorAll(".backend");
+
+      let selectedFile = null;
+      let imageUrl = null;
+      let requestNumber = 0;
+
+      const dropZone = document.getElementById("dropZone");
+
+      // לחיצה על אזור התמונה
+      dropZone.addEventListener("click", () => {
+        fileInput2.click();
+      });
+
+      // גרירת קובץ מעל האזור
+      dropZone.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+
+      // יציאה מאזור הגרירה
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.classList.remove("dragover");
+      });
+
+      // שחרור התמונה
+      dropZone.addEventListener("drop", (event) => {
+        event.preventDefault();
+
+        dropZone.classList.remove("dragover");
+
+        const file = event.dataTransfer.files[0];
+
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+          status.textContent = "נא לגרור קובץ תמונה בלבד";
+          return;
+        }
+
+        selectedFile = file;
+
+        requestNumber++;
+
+        clearImageUrl();
+
+        imageUrl = URL.createObjectURL(file);
+
+        showImage(imageUrl);
+
+        photo.style.filter = "none";
+
+        status.textContent = "התמונה נגררה בהצלחה!";
+      });
+
+
+      // הצגת תמונה
+      function showImage(src) {
+        console.log('show image')
+        photo.src = src;
+        photo.style.display = "block";
+        placeholder.style.display = "none";
+
+      }
+
+
+
+
+
+      // העלאת תמונה
+      fileInput.addEventListener("change", function (event) {
+
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+
+          status.textContent = "נא לבחור קובץ תמונה בלבד";
+          return;
+
+        }
+
+        selectedFile = file;
+
+        // ביטול בקשות ישנות מבחינת התצוגה
+        requestNumber++;
+
+        clearImageUrl();
+
+        imageUrl = URL.createObjectURL(file);
+
+        showImage(imageUrl);
+
+        photo.style.filter = "none";
+
+        document.querySelectorAll("#filterButtons button")
+          .forEach(btn => btn.classList.remove("active"));
+
+        document.querySelector("#filterButtons button")
+          .classList.add("active");
+
+        status.textContent = "התמונה הועלתה בהצלחה!";
+
+      });
+
+
+      function copyImage(file) {
+        return file.slice(0, file.size, file.type);
+      }
+
+
+      // שינוי פילטר מקומי
+      function changeFilter(filter, button) {
+
+        if (!selectedFile) {
+
+          status.textContent = "קודם צריך להעלות תמונה";
+          return;
+
+        }
+
+
+        photo.src = imageUrl;
+        photo.style.filter = filter;
+
+        document.querySelectorAll("#filterButtons button")
+          .forEach(btn => btn.classList.remove("active"));
+
+        button.classList.add("active");
+
+        status.textContent = "הפילטר המקומי הופעל";
+
+      }
+
+
+
+      function clearImageUrl() {
+        if (imageUrl) {
+          URL.revokeObjectURL(imageUrl);
+          imageUrl = null;
+        }
+      }
+      // העלאת תמונה
+      fileInput2.addEventListener("change", function (event) {
+
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+
+          status.textContent = "נא לבחור קובץ תמונה בלבד";
+          return;
+
+        }
+
+        selectedFile = file;
+
+        // ביטול בקשות ישנות מבחינת התצוגה
+        requestNumber++;
+
+        clearImageUrl();
+
+        imageUrl = URL.createObjectURL(file);
+
+        showImage(imageUrl);
+
+        photo.style.filter = "none";
+
+        document.querySelectorAll("#filterButtons button")
+          .forEach(btn => btn.classList.remove("active"));
+
+        document.querySelector("#filterButtons button")
+          .classList.add("active");
+
+        status.textContent = "התמונה הועלתה בהצלחה!";
+
+      });
+
+
+
+
+      // שינוי פילטר מקומי
+      function changeFilter(filter, button) {
+
+        console.log(selectedFile)
+        if (!selectedFile) {
+
+          status.textContent = "קודם צריך להעלות תמונה";
+          return;
+
+        }
+
+        originalImageUrl = URL.createObjectURL(selectedFile);
+        showImage(originalImageUrl);
+        photo.style.filter = filter;
+
+        document.querySelectorAll("#filterButtons button")
+          .forEach(btn => btn.classList.remove("active"));
+
+        button.classList.add("active");
+
+        status.textContent = "הפילטר המקומי הופעל";
+
+      }
+
+
+
+
+      // שליחת תמונה לשרת Flask
+      async function sendToBackend(endpoint) {
+        console.log(endpoint)
+        if (!selectedFile) {
+
+          status.textContent = "קודם צריך להעלות תמונה";
+          return;
+
+        }
+
+        const currentRequest = ++requestNumber;
+
+        const formData = new FormData();
+
+        formData.append("image", selectedFile);
+
+        status.textContent = "מתחבר לשרת ושולח תמונה...";
+
+        backendButtons.forEach(btn => btn.disabled = true);
+
+        try {
+          const response = await fetch(
+            SERVER_URL + endpoint,
+            {
+              method: "POST",
+              body: formData,
+              mode: "cors"
+            }
+          );
+
+          console.log(response)
+
+          if (!response.ok) {
+
+            const errorText = await response.text();
+
+            throw new Error(
+              "שגיאת שרת (" + response.status + "): " + errorText
+            );
+
+          }
+
+          // קבלת תמונה ולא JSON
+          const blob = await response.blob();
+
+          if (!blob.type.startsWith("image/")) {
+
+            throw new Error("השרת לא החזיר קובץ תמונה");
+          }
+
+          // התעלמות מתשובה של בקשה ישנה
+          if (currentRequest !== requestNumber) {
+            return;
+          }
+
+          clearImageUrl();
+
+          imageUrl = URL.createObjectURL(blob);
+
+          showImage(imageUrl);
+
+          photo.style.filter = "none";
+
+          status.textContent =
+            "הפילטר עובד! התמונה התקבלה מהשרת בהצלחה.";
+
+        }
+
+        catch (error) {
+
+          if (currentRequest !== requestNumber) {
+            return;
+          }
+
+          console.error("Backend error:", error);
+
+          status.textContent =
+            "שגיאה בחיבור לשרת: " + error.message;
+
+        }
+
+        finally {
+
+          backendButtons.forEach(btn => btn.disabled = false);
+
+        }
+
+      }
+
+    </script>
+
+</body>
+
+</html>
